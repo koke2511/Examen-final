@@ -1,66 +1,106 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
 
-export default function Home() {
+import { Character } from "@/types";
+import { getCharacters } from "@/lib/characters";
+import { AxiosError } from "axios";
+import { useEffect, useState } from "react";
+import CharacterList from "./components/CharacterList";
+import Loader from "./components/Loader";
+import ErrorMessage from "./components/ErrorMessage";
+import FilterStatus from "./components/FilterStatus";
+import FilterGender from "./components/FilterGender";
+import SearchName from "./components/SearchName";
+import Pagination from "./components/Pagination";
+
+export default function Home () {
+
+  const [characters, setCharacters] = useState<Character[]>([]);
+  const [status, setStatus] = useState<string>("");
+  const [gender, setGender] = useState<string>("");
+  const [inputName, setInputName] = useState<string>("");
+  const [nameFilter, setNameFilter] = useState<string>("");
+  const [page, setPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
+
+  useEffect(() => {
+    setLoading(true);
+    setError("");
+
+    getCharacters(page, status, gender, nameFilter)
+      .then((data) => {
+        setCharacters(data.results || []);
+        setTotalPages(data.info?.pages || 1);
+      })
+      .catch((e: AxiosError) => {
+        if(e.response?.status === 404){
+          setCharacters([]);
+          setTotalPages(1);
+          setError("");
+        } else {
+          setCharacters([]);
+          setTotalPages(1);
+          setError(e.message);
+        }
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [page, status, gender, nameFilter]);
+
+  const applySearch = () => {
+    setNameFilter(inputName);
+    setPage(1);
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="container">
+      <div className="header">
+        <h1>Rick and Morty Characters</h1>
+        <p>Listado de personajes con filtros y paginación</p>
+      </div>
+
+      <div className="filters">
+        <FilterStatus
+          status={status}
+          setStatus={setStatus}
+          setPage={setPage}
         />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+
+        <FilterGender
+          gender={gender}
+          setGender={setGender}
+          setPage={setPage}
+        />
+
+        <SearchName
+          inputName={inputName}
+          setInputName={setInputName}
+          applySearch={applySearch}
+        />
+      </div>
+
+      {loading && <Loader />}
+
+      {error && <ErrorMessage error={error} />}
+
+      {!loading && !error && characters.length === 0 && (
+        <p className="message">No characters found</p>
+      )}
+
+      {!loading && !error && characters.length > 0 && (
+        <>
+          <CharacterList characters={characters} />
+
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            setPage={setPage}
+          />
+        </>
+      )}
     </div>
   );
-}
+};
+
